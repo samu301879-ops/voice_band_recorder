@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Registratore voce e band</title>
+<style>
+  :root { --bg:#14161b; --card:#1f232b; --txt:#eef0f3; --muted:#9aa3af; --acc:#e0794f; --ok:#4fbf86; --warn:#e0b44f; --bad:#e5534b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 22px; margin: 4px 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  label, .lbl { display:block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  select { width:100%; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #333a45; background:#13161c; color:var(--txt); }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top: 10px; font-size: 15px; }
+  .row input { width: 22px; height: 22px; accent-color: var(--acc); }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .seg { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg button { padding: 14px 8px; font-size: 16px; background:#13161c; color: var(--txt); border: 2px solid #333a45; }
+  .seg button.on { border-color: var(--acc); background:#2a1f1a; }
+  .seg small { display:block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 3px; }
+  button { width:100%; padding: 16px; font-size: 18px; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; }
+  #btnMic { background:#2b313b; color: var(--txt); }
+  #btnRec { background: var(--acc); color:#fff; margin-top: 4px; }
+  #btnRec.rec { background: var(--bad); }
+  button:disabled { opacity: .4; }
+  .meterRow { display:flex; align-items:center; gap: 8px; margin-top: 8px; }
+  .meterRow .ch { width: 14px; font-size: 13px; color: var(--muted); }
+  .meter { position: relative; flex: 1; height: 18px; background:#13161c; border-radius: 9px; overflow: hidden; }
+  .meter > .fill { height: 100%; width: 0%; background: var(--ok); transition: width 60ms linear; }
+  .meter > .hold { position:absolute; top:0; bottom:0; width: 2px; background:#fff; left: 0; opacity: .8; }
+  .meter > .mark { position:absolute; top:0; bottom:0; width:1px; background:#ffffff30; }
+  .meterInfo { display:flex; justify-content:space-between; font-size: 13px; color: var(--muted); margin-top: 8px; gap: 8px; }
+  .meterInfo b { color: var(--txt); font-weight: 600; }
+  #time { font-size: 40px; font-variant-numeric: tabular-nums; text-align:center; margin: 12px 0 2px; }
+  #size { text-align:center; font-size: 13px; color: var(--muted); margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+  #status { font-size: 14px; color: var(--muted); min-height: 20px; margin-top: 10px; text-align:center; line-height: 1.4; }
+  #warnBox { font-size: 14px; line-height: 1.4; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background:#3a2a12; color:#f3d9a4; }
+  audio { width: 100%; margin-top: 10px; }
+  a.dl { display:block; text-align:center; margin-top: 12px; padding: 14px; border-radius: 12px; background: var(--ok); color:#0d1a13; font-weight: 700; text-decoration: none; font-size: 17px; }
+  .hidden { display:none !important; }
+  .tip { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  details summary { cursor: pointer; font-size: 14px; color: var(--muted); margin-top: 12px; }
+  #report { font-size: 14px; line-height: 1.5; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎙️ Registratore voce e band</h1>
+  <p class="sub">Registra in WAV non compresso, senza elaborazioni del telefono.</p>
+
+  <div class="card">
+    <span class="lbl">Cosa registri?</span>
+    <div class="seg">
+      <button id="modeVoce" class="on">🗣️ Voce<small>mono · microfono vicino</small></button>
+      <button id="modeBand">🎸 Band<small>stereo · tutta la sala</small></button>
+    </div>
+    <p class="tip" id="modeTip" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <button id="btnMic">1 · Attiva microfono</button>
+    <div id="micBox" class="hidden" style="margin-top:14px">
+      <label for="micSel">Microfono</label>
+      <select id="micSel"></select>
+      <div class="grid2">
+        <div>
+          <label for="chSel">Canali</label>
+          <select id="chSel">
+            <option value="1">Mono</option>
+            <option value="2">Stereo</option>
+          </select>
+        </div>
+        <div>
+          <label for="fmtSel">Formato file</label>
+          <select id="fmtSel">
+            <option value="f32">32 bit float</option>
+            <option value="s24">24 bit</option>
+            <option value="s16">16 bit</option>
+          </select>
+        </div>
+      </div>
+      <details>
+        <summary>Elaborazioni del telefono (lascia spento)</summary>
+        <div class="row"><span>Riduzione rumore</span><input type="checkbox" id="optNS"></div>
+        <div class="row"><span>Cancellazione eco</span><input type="checkbox" id="optEC"></div>
+        <div class="row"><span>Volume automatico</span><input type="checkbox" id="optAGC"></div>
+        <p class="tip">Spente = audio originale. Accese, il telefono tratta la musica come rumore e alza/abbassa il volume da solo.</p>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="lbl">Livello</span>
+    <div class="meterRow"><span class="ch" id="lblL">L</span><div class="meter" id="mL"><div class="fill"></div><div class="hold"></div></div></div>
+    <div class="meterRow" id="rowR"><span class="ch">R</span><div class="meter" id="mR"><div class="fill"></div><div class="hold"></div></div></div>
+    <div class="meterInfo"><span>Ora: <b id="peakNow">—</b></span><span>Picco max: <b id="peakMax">—</b></span><span id="clipTxt"></span></div>
+    <div id="time">00:00</div>
+    <div id="size"></div>
+    <button id="btnRec" disabled>2 · Registra</button>
+    <div id="status">Attiva il microfono per iniziare.</div>
+    <div id="warnBox" class="hidden"></div>
+  </div>
+
+  <div class="card hidden" id="resBox">
+    <span class="lbl">Registrazione</span>
+    <audio id="player" controls></audio>
+    <div id="report"></div>
+    <a id="dl" class="dl" download="registrazione.wav">⬇︎ Scarica WAV</a>
+  </div>
+
+  <p class="tip">Durante la registrazione non bloccare lo schermo e non cambiare app: il browser potrebbe fermare il microfono.</p>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- Modalità ----------
+  const MODES = {
+    voce: { ch: '1', yellow: -12, red: -3,
+      tip: 'Microfono a una spanna dalla bocca. I picchi dovrebbero arrivare tra −12 e −6 dB.' },
+    band: { ch: '2', yellow: -12, red: -6,
+      tip: 'Telefono al centro della sala, all’altezza delle orecchie, lontano da batteria e amplificatori. Fai 30 s di prova nel pezzo più forte: il picco max deve restare sotto −6 dB.' }
+  };
+  let mode = 'voce';
+
+  function setMode(m) {
+    mode = m;
+    $('modeVoce').classList.toggle('on', m === 'voce');
+    $('modeBand').classList.toggle('on', m === 'band');
+    $('modeTip').textContent = MODES[m].tip;
+    if ($('chSel').value !== MODES[m].ch) {
+      $('chSel').value = MODES[m].ch;
+      if (stream && !recording) openMic().catch(showErr);
+    }
+    drawMarks();
+  }
+
+  // ---------- Stato ----------
+  let stream = null, ctx = null, src = null, node = null, splitter = null, analysers = [];
+  let useWorklet = true, inChannels = 1;
+  let recording = false, startT = 0, timer = null, wakeLock = null;
+  let parts = [], pending = [], pendingFrames = 0, totalFrames = 0, outCh = 1, fmt = 'f32', rate = 48000;
+  let clipCount = [0, 0], peakMax = [0, 0], sameLR = true, diffChecked = 0;
+  let flushResolve = null;
+  const MAX_BYTES = 3.9 * 1024 * 1024 * 1024; // limite WAV ~4 GB
+
+  const showErr = e => { $('status').textContent = 'Errore: ' + (e && e.message ? e.message : e); };
+
+  // ---------- Microfono ----------
+  function constraints() {
+    const id = $('micSel').value;
+    return { audio: {
+      deviceId: id ? { exact: id } : undefined,
+      echoCancellation: $('optEC').checked,
+      noiseSuppression: $('optNS').checked,
+      autoGainControl: $('optAGC').checked,
+      channelCount: { ideal: Number($('chSel').value) },
+      sampleRate: { ideal: 48000 },
+      sampleSize: { ideal: 24 }
+    }};
+  }
+
+  async function listMics(selectedId) {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const sel = $('micSel'); sel.innerHTML = '';
+    devs.forEach((d, i) => {
+      const o = document.createElement('option');
+      o.value = d.deviceId; o.textContent = d.label || ('Microfono ' + (i + 1));
+      sel.appendChild(o);
+    });
+    if (selectedId) sel.value = selectedId;
+  }
+
+  const WORKLET = `
+    class Rec extends AudioWorkletProcessor {
+      constructor() {
+        super(); this.rec = false; this.buf = null; this.n = 0; this.size = 8192; this.reported = 0;
+        this.port.onmessage = e => {
+          if (e.data === 'start') { this.rec = true; this.buf = null; this.n = 0; }
+          if (e.data === 'stop') { this.flush(); this.rec = false; this.port.postMessage({ type: 'flushed' }); }
+        };
+      }
+      flush() {
+        if (!this.buf || !this.n) return;
+        const out = this.buf.map(b => b.slice(0, this.n));
+        this.port.postMessage({ type: 'data', ch: out }, out.map(a => a.buffer));
+        this.buf = null; this.n = 0;
+      }
+      process(inputs) {
+        const inp = inputs[0];
+        if (!inp || !inp.length) return true;
+        if (this.reported !== inp.length) { this.reported = inp.length; this.port.postMessage({ type: 'info', ch: inp.length }); }
+        if (!this.rec) return true;
+        if (!this.buf || this.buf.length !== inp.length) { this.flush(); this.buf = inp.map(() => new Float32Array(this.size)); this.n = 0; }
+        const len = inp[0].length;
+        for (let c = 0; c < inp.length; c++) this.buf[c].set(inp[c], this.n);
+        this.n += len;
+        if (this.n + 128 > this.size) this.flush();
+        return true;
+      }
+    }
+    registerProcessor('rec-proc', Rec);`;
+
+  async function openMic() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (ctx) { await ctx.close(); ctx = null; }
+    stream = await navigator.mediaDevices.getUserMedia(constraints());
+    const track = stream.getAudioTracks()[0];
+    try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'playback' }); }
+    catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+    rate = ctx.sampleRate;
+    src = ctx.createMediaStreamSource(stream);
+
+    const st = track.getSettings ? track.getSettings() : {};
+    inChannels = st.channelCount || 1;
+
+    // Contatori di livello, uno per canale
+    splitter = ctx.createChannelSplitter(2);
+    src.connect(splitter);
+    analysers = [0, 1].map(i => { const a = ctx.createAnalyser(); a.fftSize = 2048; splitter.connect(a, i); return a; });
+
+    // Registrazione
+    useWorklet = !!(ctx.audioWorklet && window.AudioWorkletNode);
+    const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(ctx.destination);
+    if (useWorklet) {
+      try {
+        const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+        await ctx.audioWorklet.addModule(url);
+        node = new AudioWorkletNode(ctx, 'rec-proc', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCountMode: 'max', channelInterpretation: 'discrete' });
+        node.port.onmessage = e => onWorkletMsg(e.data);
+      } catch (e) { useWorklet = false; }
+    }
+    if (!useWorklet) {
+      node = ctx.createScriptProcessor(4096, 2, 1);
+      node.channelCountMode = 'max'; node.channelInterpretation = 'discrete';
+      node.onaudioprocess = e => {
+        if (!recording) return;
+        const b = e.inputBuffer, n = Math.min(b.numberOfChannels, inChannels >= 2 ? 2 : 1);
+        const ch = []; for (let c = 0; c < n; c++) ch.push(new Float32Array(b.getChannelData(c)));
+        addData(ch);
+      };
+    }
+    src.connect(node); node.connect(mute);
+
+    await listMics(st.deviceId);
+    updateChannelUI();
+    const label = track.label || 'microfono';
+    $('status').textContent = 'In uso: ' + label + ' · ' + (rate / 1000) + ' kHz · ' + (inChannels >= 2 ? 'stereo' : 'mono');
+    $('btnRec').disabled = false;
+    meterLoop();
+  }
+
+  function onWorkletMsg(d) {
+    if (d.type === 'info') { inChannels = d.ch; updateChannelUI(); }
+    else if (d.type === 'data') { if (recording || flushResolve) addData(d.ch); }
+    else if (d.type === 'flushed') { if (flushResolve) { flushResolve(); flushResolve = null; } }
+  }
+
+  function updateChannelUI() {
+    const wantStereo = $('chSel').value === '2';
+    const stereo = wantStereo && inChannels >= 2;
+    $('rowR').classList.toggle('hidden', !stereo);
+    $('lblL').textContent = stereo ? 'L' : '';
+    const w = $('warnBox');
+    if (wantStereo && inChannels < 2 && stream) {
+      w.textContent = '⚠︎ Hai scelto stereo, ma questo microfono passa al browser un solo canale. La registrazione sarà mono.';
+      w.classList.remove('hidden');
+    } else w.classList.add('hidden');
+  }
+
+  // ---------- Contatori ----------
+  const dbOf = p => p > 0 ? 20 * Math.log10(p) : -99;
+  const pctOf = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+
+  function drawMarks() {
+    ['mL', 'mR'].forEach(id => {
+      const m = $(id); m.querySelectorAll('.mark').forEach(x => x.remove());
+      [MODES[mode].yellow, MODES[mode].red].forEach(db => {
+        const k = document.createElement('div'); k.className = 'mark'; k.style.left = pctOf(db) + '%'; m.appendChild(k);
+      });
+    });
+  }
+
+  let meterRunning = false;
+  function meterLoop() {
+    if (meterRunning) return; meterRunning = true;
+    const buf = new Float32Array(2048);
+    const hold = [-99, -99], holdT = [0, 0];
+    const tick = () => {
+      if (!analysers.length || !ctx) { meterRunning = false; return; }
+      const nShow = ($('chSel').value === '2' && inChannels >= 2) ? 2 : 1;
+      let now = -99;
+      for (let c = 0; c < nShow; c++) {
+        analysers[c].getFloatTimeDomainData(buf);
+        let peak = 0; for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > peak) peak = v; }
+        const db = dbOf(peak); now = Math.max(now, db);
+        const t = performance.now();
+        if (db > hold[c] || t - holdT[c] > 1500) { hold[c] = db; holdT[c] = t; }
+        const m = $(c ? 'mR' : 'mL');
+        const fill = m.querySelector('.fill');
+        fill.style.width = pctOf(db) + '%';
+        fill.style.background = db > MODES[mode].red ? 'var(--bad)' : db > MODES[mode].yellow ? 'var(--warn)' : 'var(--ok)';
+        m.querySelector('.hold').style.left = 'calc(' + pctOf(hold[c]) + '% - 2px)';
+      }
+      $('peakNow').textContent = now > -99 ? now.toFixed(0) + ' dB' : '—';
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  // ---------- Codifica WAV ----------
+  const BYTES = { f32: 4, s24: 3, s16: 2 };
+
+  function wavHeader(frames, ch, sr, f) {
+    const bps = BYTES[f], isFloat = f === 'f32';
+    const dataLen = frames * ch * bps;
+    const fmtLen = isFloat ? 18 : 16;
+    const hdrLen = 12 + 8 + fmtLen + (isFloat ? 12 : 0) + 8;
+    const v = new DataView(new ArrayBuffer(hdrLen));
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    let o = 0;
+    w(o, 'RIFF'); v.setUint32(o + 4, hdrLen - 8 + dataLen, true); w(o + 8, 'WAVE'); o += 12;
+    w(o, 'fmt '); v.setUint32(o + 4, fmtLen, true); o += 8;
+    v.setUint16(o, isFloat ? 3 : 1, true); v.setUint16(o + 2, ch, true);
+    v.setUint32(o + 4, sr, true); v.setUint32(o + 8, sr * ch * bps, true);
+    v.setUint16(o + 12, ch * bps, true); v.setUint16(o + 14, bps * 8, true);
+    if (isFloat) v.setUint16(o + 16, 0, true);
+    o += fmtLen;
+    if (isFloat) { w(o, 'fact'); v.setUint32(o + 4, 4, true); v.setUint32(o + 8, frames, true); o += 12; }
+    w(o, 'data'); v.setUint32(o + 4, dataLen, true);
+    return v.buffer;
+  }
+
+  function encodeBlock(chs, ch, f) {
+    const n = chs[0].length, bps = BYTES[f];
+    const buf = new ArrayBuffer(n * ch * bps), v = new DataView(buf);
+    let o = 0;
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < ch; c++) {
+        const x = chs[c][i];
+        if (f === 'f32') { v.setFloat32(o, x, true); o += 4; }
+        else {
+          const s = Math.max(-1, Math.min(1, x));
+          if (f === 's16') { v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true); o += 2; }
+          else {
+            let q = Math.round(s < 0 ? s * 0x800000 : s * 0x7FFFFF);
+            v.setUint8(o, q & 255); v.setUint8(o + 1, (q >> 8) & 255); v.setUint8(o + 2, (q >> 16) & 255); o += 3;
+          }
+        }
+      }
+    }
+    return buf;
+  }
+
+  // ---------- Raccolta dati ----------
+  function addData(chs) {
+    // Scegli i canali da salvare
+    let use;
+    if (outCh === 2) use = chs.length >= 2 ? [chs[0], chs[1]] : null;
+    else use = [chs[0]];
+    if (!use) return;
+    const n = use[0].length;
+    for (let c = 0; c < use.length; c++) {
+      const a = use[c]; let p = peakMax[c], clips = 0;
+      for (let i = 0; i < n; i++) { const v = Math.abs(a[i]); if (v > p) p = v; if (v >= 0.999) clips++; }
+      peakMax[c] = p; clipCount[c] += clips;
+    }
+    if (outCh === 2 && sameLR && diffChecked < 48000 * 30) {
+      const L = use[0], R = use[1];
+      for (let i = 0; i < n; i += 4) { if (Math.abs(L[i] - R[i]) > 1e-4) { sameLR = false; break; } }
+      diffChecked += n;
+    }
+    pending.push(use); pendingFrames += n; totalFrames += n;
+    if (pendingFrames >= rate * 5) flushPending();
+    updateLive();
+  }
+
+  function flushPending() {
+    if (!pending.length) return;
+    const ch = pending[0].length;
+    const joined = [];
+    for (let c = 0; c < ch; c++) {
+      const a = new Float32Array(pendingFrames); let o = 0;
+      for (const p of pending) { a.set(p[c], o); o += p[c].length; }
+      joined.push(a);
+    }
+    parts.push(new Blob([encodeBlock(joined, ch, fmt)]));
+    pending = []; pendingFrames = 0;
+  }
+
+  function fmtBytes(b) { return b > 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(1) + ' MB'; }
+
+  function updateLive() {
+    const bytes = totalFrames * outCh * BYTES[fmt];
+    $('size').textContent = fmtBytes(bytes) + ' · ' + (outCh === 2 ? 'stereo' : 'mono') + ' · ' + $('fmtSel').selectedOptions[0].text;
+    const pm = Math.max(peakMax[0], peakMax[1]);
+    $('peakMax').textContent = pm > 0 ? dbOf(pm).toFixed(1) + ' dB' : '—';
+    const clips = clipCount[0] + clipCount[1];
+    $('clipTxt').textContent = clips ? '⚠︎ Distorsione' : '';
+    $('clipTxt').style.color = clips ? 'var(--bad)' : '';
+    if (bytes > MAX_BYTES && recording) { stopRec(); $('status').textContent = 'Fermata: raggiunto il limite di 4 GB del formato WAV.'; }
+  }
+
+  // ---------- Registra / Stop ----------
+  async function startRec() {
+    if (ctx.state === 'suspended') await ctx.resume();
+    fmt = $('fmtSel').value;
+    outCh = ($('chSel').value === '2' && inChannels >= 2) ? 2 : 1;
+    parts = []; pending = []; pendingFrames = 0; totalFrames = 0;
+    clipCount = [0, 0]; peakMax = [0, 0]; sameLR = true; diffChecked = 0;
+    recording = true; startT = Date.now();
+    if (useWorklet) node.port.postMessage('start');
+    $('btnRec').textContent = '■ Stop'; $('btnRec').classList.add('rec');
+    $('resBox').classList.add('hidden');
+    ['micSel', 'chSel', 'fmtSel', 'optNS', 'optEC', 'optAGC', 'modeVoce', 'modeBand'].forEach(id => $(id).disabled = true);
+    $('status').textContent = 'Registrazione in corso…';
+    timer = setInterval(() => {
+      const s = Math.floor((Date.now() - startT) / 1000), h = Math.floor(s / 3600);
+      $('time').textContent = (h ? h + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }, 250);
+    updateLive();
+    await getWakeLock();
+  }
+
+  async function stopRec() {
+    if (!recording) return;
+    recording = false; clearInterval(timer);
+    $('btnRec').disabled = true;
+    if (useWorklet) {
+      await new Promise(res => { flushResolve = res; node.port.postMessage('stop'); setTimeout(() => { if (flushResolve) { flushResolve(); flushResolve = null; } }, 1000); });
+    }
+    flushPending();
+    try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null;
+
+    const header = wavHeader(totalFrames, outCh, rate, fmt);
+    const blob = new Blob([header, ...parts], { type: 'audio/wav' });
+    parts = [];
+    const url = URL.createObjectURL(blob);
+    $('player').src = url; $('dl').href = url;
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    $('dl').download = (mode === 'band' ? 'band_' : 'voce_') + stamp + '.wav';
+    $('dl').textContent = '⬇︎ Scarica WAV (' + fmtBytes(blob.size) + ')';
+
+    // Rapporto
+    const secs = totalFrames / rate;
+    const pm = Math.max(peakMax[0], peakMax[1]), pmDb = dbOf(pm);
+    const clips = clipCount[0] + clipCount[1];
+    const lines = [];
+    lines.push('⏱ ' + (secs >= 60 ? Math.floor(secs / 60) + ' min ' + Math.round(secs % 60) + ' s' : secs.toFixed(1) + ' s') + ' · ' + (outCh === 2 ? 'stereo' : 'mono') + ' · ' + (rate / 1000) + ' kHz · ' + $('fmtSel').selectedOptions[0].text);
+    if (clips) lines.push('🔴 Distorsione: ' + clips + ' campioni al limite. ' + (mode === 'band' ? 'Allontana il telefono dalla batteria e dagli amplificatori.' : 'Allontana un po’ il microfono.'));
+    else if (pmDb > MODES[mode].red) lines.push('🟡 Picco max ' + pmDb.toFixed(1) + ' dB: al limite, ma senza distorsione.');
+    else if (pmDb < -24) lines.push('🟡 Picco max ' + pmDb.toFixed(1) + ' dB: livello basso. Avvicina il microfono.');
+    else lines.push('🟢 Picco max ' + pmDb.toFixed(1) + ' dB: livello ok.');
+    if (outCh === 2 && sameLR) lines.push('⚠︎ I canali sinistro e destro sono identici: il telefono ha passato un segnale mono "duplicato".');
+    $('report').innerHTML = lines.join('<br>');
+
+    $('resBox').classList.remove('hidden');
+    $('btnRec').textContent = '2 · Registra di nuovo'; $('btnRec').classList.remove('rec'); $('btnRec').disabled = false;
+    ['micSel', 'chSel', 'fmtSel', 'optNS', 'optEC', 'optAGC', 'modeVoce', 'modeBand'].forEach(id => $(id).disabled = false);
+    $('status').textContent = 'Fatto. Riascolta e scarica il file.';
+  }
+
+  async function getWakeLock() {
+    try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && recording) getWakeLock();
+    if (document.visibilityState === 'hidden' && recording) $('status').textContent = '⚠︎ Sei uscito dalla pagina: controlla che la registrazione non si sia interrotta.';
+  });
+
+  // ---------- Eventi ----------
+  $('modeVoce').onclick = () => setMode('voce');
+  $('modeBand').onclick = () => setMode('band');
+  $('btnMic').onclick = async () => {
+    try { await openMic(); $('micBox').classList.remove('hidden'); $('btnMic').textContent = '✓ Microfono attivo'; }
+    catch (e) { $('status').textContent = 'Microfono non disponibile: ' + e.message; }
+  };
+  ['micSel', 'chSel', 'optNS', 'optEC', 'optAGC'].forEach(id => $(id).onchange = () => openMic().catch(showErr));
+  $('fmtSel').onchange = () => { if (!recording) $('size').textContent = ''; };
+  $('btnRec').onclick = () => recording ? stopRec() : startRec();
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => listMics($('micSel').value));
+  window.addEventListener('beforeunload', e => { if (recording) { e.preventDefault(); e.returnValue = ''; } });
+
+  setMode('voce');
+})();
+</script>
+</body>
+</html>
