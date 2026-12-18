@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Registratore voce e band</title>
+<title>Registratore voce, band e riunioni</title>
 <style>
   :root { --bg:#14161b; --card:#1f232b; --txt:#eef0f3; --muted:#9aa3af; --acc:#e0794f; --ok:#4fbf86; --warn:#e0b44f; --bad:#e5534b; }
   * { box-sizing: border-box; }
@@ -17,12 +17,15 @@
   .row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top: 10px; font-size: 15px; }
   .row input { width: 22px; height: 22px; accent-color: var(--acc); }
   .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-  .seg { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .seg button { padding: 14px 8px; font-size: 16px; background:#13161c; color: var(--txt); border: 2px solid #333a45; }
+  .seg { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .seg button { padding: 14px 6px; font-size: 15px; background:#13161c; color: var(--txt); border: 2px solid #333a45; }
   .seg button.on { border-color: var(--acc); background:#2a1f1a; }
   .seg small { display:block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 3px; }
   button { width:100%; padding: 16px; font-size: 18px; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; }
-  #btnMic { background:#2b313b; color: var(--txt); }
+  #btnMic, #btnPC { background:#2b313b; color: var(--txt); }
+  #btnPC { margin-top: 12px; }
+  #btnPC.on { background:#1d3b2c; }
+  .meterRow .ch { width: 26px; }
   #btnRec { background: var(--acc); color:#fff; margin-top: 4px; }
   #btnRec.rec { background: var(--bad); }
   button:disabled { opacity: .4; }
@@ -48,7 +51,7 @@
 </head>
 <body>
 <main>
-  <h1>🎙️ Registratore voce e band</h1>
+  <h1>🎙️ Registratore voce, band e riunioni</h1>
   <p class="sub">Registra in WAV non compresso, senza elaborazioni del telefono.</p>
 
   <div class="card">
@@ -56,17 +59,20 @@
     <div class="seg">
       <button id="modeVoce" class="on">🗣️ Voce<small>mono · microfono vicino</small></button>
       <button id="modeBand">🎸 Band<small>stereo · tutta la sala</small></button>
+      <button id="modeMeet">💻 Riunione<small>tu + audio del PC</small></button>
     </div>
     <p class="tip" id="modeTip" style="margin:10px 0 0"></p>
   </div>
 
   <div class="card">
     <button id="btnMic">1 · Attiva microfono</button>
+    <button id="btnPC" class="hidden" disabled>＋ Aggiungi audio del PC</button>
+    <p id="pcTip" class="tip hidden" style="margin:8px 0 0">Nella finestra che si apre scegli <b>Schermo intero</b> e spunta <b>Condividi anche l'audio di sistema</b>. Il video non viene registrato, solo l'audio.</p>
     <div id="micBox" class="hidden" style="margin-top:14px">
       <label for="micSel">Microfono</label>
       <select id="micSel"></select>
       <div class="grid2">
-        <div>
+        <div id="chBox">
           <label for="chSel">Canali</label>
           <select id="chSel">
             <option value="1">Mono</option>
@@ -95,7 +101,7 @@
   <div class="card">
     <span class="lbl">Livello</span>
     <div class="meterRow"><span class="ch" id="lblL">L</span><div class="meter" id="mL"><div class="fill"></div><div class="hold"></div></div></div>
-    <div class="meterRow" id="rowR"><span class="ch">R</span><div class="meter" id="mR"><div class="fill"></div><div class="hold"></div></div></div>
+    <div class="meterRow" id="rowR"><span class="ch" id="lblR">R</span><div class="meter" id="mR"><div class="fill"></div><div class="hold"></div></div></div>
     <div class="meterInfo"><span>Ora: <b id="peakNow">—</b></span><span>Picco max: <b id="peakMax">—</b></span><span id="clipTxt"></span></div>
     <div id="time">00:00</div>
     <div id="size"></div>
@@ -123,7 +129,9 @@
     voce: { ch: '1', yellow: -12, red: -3,
       tip: 'Microfono a una spanna dalla bocca. I picchi dovrebbero arrivare tra −12 e −6 dB.' },
     band: { ch: '2', yellow: -12, red: -6,
-      tip: 'Telefono al centro della sala, all’altezza delle orecchie, lontano da batteria e amplificatori. Fai 30 s di prova nel pezzo più forte: il picco max deve restare sotto −6 dB.' }
+      tip: 'Telefono al centro della sala, all\u2019altezza delle orecchie, lontano da batteria e amplificatori. Fai 30 s di prova nel pezzo più forte: il picco max deve restare sotto −6 dB.' },
+    meet: { ch: '2', yellow: -12, red: -3,
+      tip: 'Solo su PC. Usa le cuffie, così il microfono non riprende anche la voce del collega. Il file è stereo: a sinistra la tua voce, a destra l\u2019audio del PC.' }
   };
   let mode = 'voce';
 
@@ -131,17 +139,24 @@
     mode = m;
     $('modeVoce').classList.toggle('on', m === 'voce');
     $('modeBand').classList.toggle('on', m === 'band');
+    $('modeMeet').classList.toggle('on', m === 'meet');
+    $('chBox').classList.toggle('hidden', m === 'meet');
+    $('btnPC').classList.toggle('hidden', m !== 'meet');
+    $('pcTip').classList.toggle('hidden', m !== 'meet' || !!pcStream);
+    const modeChanged = (m === 'meet') !== meetGraph;
     $('modeTip').textContent = MODES[m].tip;
-    if ($('chSel').value !== MODES[m].ch) {
+    if ($('chSel').value !== MODES[m].ch || modeChanged) {
       $('chSel').value = MODES[m].ch;
       if (stream && !recording) openMic().catch(showErr);
     }
+    updateChannelUI();
     drawMarks();
   }
 
   // ---------- Stato ----------
   let stream = null, ctx = null, src = null, node = null, splitter = null, analysers = [];
-  let useWorklet = true, inChannels = 1;
+  let useWorklet = true, inChannels = 1, micChannels = 1;
+  let pcStream = null, pcSrc = null, merger = null, meetGraph = false;
   let recording = false, startT = 0, timer = null, wakeLock = null;
   let parts = [], pending = [], pendingFrames = 0, totalFrames = 0, outCh = 1, fmt = 'f32', rate = 48000;
   let clipCount = [0, 0], peakMax = [0, 0], sameLR = true, diffChecked = 0;
@@ -158,7 +173,7 @@
       echoCancellation: $('optEC').checked,
       noiseSuppression: $('optNS').checked,
       autoGainControl: $('optAGC').checked,
-      channelCount: { ideal: Number($('chSel').value) },
+      channelCount: { ideal: mode === 'meet' ? 1 : Number($('chSel').value) },
       sampleRate: { ideal: 48000 },
       sampleSize: { ideal: 24 }
     }};
@@ -216,11 +231,22 @@
     src = ctx.createMediaStreamSource(stream);
 
     const st = track.getSettings ? track.getSettings() : {};
-    inChannels = st.channelCount || 1;
+    micChannels = st.channelCount || 1;
+
+    // Ingresso da registrare: il microfono, oppure (Riunione) microfono a sinistra + PC a destra
+    let recIn = src;
+    meetGraph = mode === 'meet';
+    if (meetGraph) {
+      merger = ctx.createChannelMerger(2);   // ogni ingresso viene ridotto a mono
+      src.connect(merger, 0, 0);
+      recIn = merger;
+      inChannels = 2;
+      if (pcStream && pcStream.getAudioTracks().some(t => t.readyState === 'live')) connectPC();
+    } else { merger = null; pcSrc = null; inChannels = micChannels; }
 
     // Contatori di livello, uno per canale
     splitter = ctx.createChannelSplitter(2);
-    src.connect(splitter);
+    recIn.connect(splitter);
     analysers = [0, 1].map(i => { const a = ctx.createAnalyser(); a.fftSize = 2048; splitter.connect(a, i); return a; });
 
     // Registrazione
@@ -244,18 +270,19 @@
         addData(ch);
       };
     }
-    src.connect(node); node.connect(mute);
+    recIn.connect(node); node.connect(mute);
 
     await listMics(st.deviceId);
     updateChannelUI();
     const label = track.label || 'microfono';
-    $('status').textContent = 'In uso: ' + label + ' · ' + (rate / 1000) + ' kHz · ' + (inChannels >= 2 ? 'stereo' : 'mono');
+    $('status').textContent = 'In uso: ' + label + ' · ' + (rate / 1000) + ' kHz · ' + (meetGraph ? (pcSrc ? 'tu + PC' : 'manca l\u2019audio del PC') : (inChannels >= 2 ? 'stereo' : 'mono'));
     $('btnRec').disabled = false;
+    $('btnPC').disabled = false;
     meterLoop();
   }
 
   function onWorkletMsg(d) {
-    if (d.type === 'info') { inChannels = d.ch; updateChannelUI(); }
+    if (d.type === 'info') { if (!meetGraph) { inChannels = d.ch; micChannels = d.ch; } updateChannelUI(); }
     else if (d.type === 'data') { if (recording || flushResolve) addData(d.ch); }
     else if (d.type === 'flushed') { if (flushResolve) { flushResolve(); flushResolve = null; } }
   }
@@ -264,12 +291,51 @@
     const wantStereo = $('chSel').value === '2';
     const stereo = wantStereo && inChannels >= 2;
     $('rowR').classList.toggle('hidden', !stereo);
-    $('lblL').textContent = stereo ? 'L' : '';
+    $('lblL').textContent = meetGraph ? 'Tu' : stereo ? 'L' : '';
+    $('lblR').textContent = meetGraph ? 'PC' : 'R';
     const w = $('warnBox');
-    if (wantStereo && inChannels < 2 && stream) {
+    if (meetGraph && stream && !pcSrc) {
+      w.textContent = '⚠︎ Manca l\u2019audio del PC: premi «Aggiungi audio del PC», altrimenti registri solo la tua voce.';
+      w.classList.remove('hidden');
+    } else if (!meetGraph && wantStereo && inChannels < 2 && stream) {
       w.textContent = '⚠︎ Hai scelto stereo, ma questo microfono passa al browser un solo canale. La registrazione sarà mono.';
       w.classList.remove('hidden');
     } else w.classList.add('hidden');
+  }
+
+  // ---------- Audio del PC (Riunione) ----------
+  function connectPC() {
+    if (!ctx || !merger || !pcStream) return;
+    try { pcSrc && pcSrc.disconnect(); } catch (e) {}
+    pcSrc = ctx.createMediaStreamSource(new MediaStream(pcStream.getAudioTracks()));
+    pcSrc.connect(merger, 0, 1);
+  }
+
+  async function addPC() {
+    if (!navigator.mediaDevices.getDisplayMedia) throw new Error('questo browser non può catturare l\u2019audio del PC. Usa Chrome o Edge su Windows.');
+    if (pcStream) pcStream.getTracks().forEach(t => t.stop());
+    const s = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      systemAudio: 'include', selfBrowserSurface: 'exclude'
+    });
+    if (!s.getAudioTracks().length) {
+      s.getTracks().forEach(t => t.stop());
+      throw new Error('nessun audio condiviso. Riprova: scegli «Schermo intero» e spunta «Condividi anche l\u2019audio di sistema».');
+    }
+    pcStream = s;
+    s.getAudioTracks()[0].addEventListener('ended', () => {
+      pcSrc = null; pcStream = null;
+      $('btnPC').textContent = '＋ Aggiungi audio del PC'; $('btnPC').classList.remove('on');
+      $('pcTip').classList.toggle('hidden', mode !== 'meet');
+      if (recording) $('status').textContent = '⚠︎ La condivisione dell\u2019audio del PC si è interrotta: da qui in poi registri solo la tua voce.';
+      updateChannelUI();
+    });
+    connectPC();
+    $('btnPC').textContent = '✓ Audio del PC attivo'; $('btnPC').classList.add('on');
+    $('pcTip').classList.add('hidden');
+    $('status').textContent = 'Pronto: a sinistra la tua voce, a destra l\u2019audio del PC.';
+    updateChannelUI();
   }
 
   // ---------- Contatori ----------
@@ -292,7 +358,7 @@
     const hold = [-99, -99], holdT = [0, 0];
     const tick = () => {
       if (!analysers.length || !ctx) { meterRunning = false; return; }
-      const nShow = ($('chSel').value === '2' && inChannels >= 2) ? 2 : 1;
+      const nShow = (meetGraph || ($('chSel').value === '2' && inChannels >= 2)) ? 2 : 1;
       let now = -99;
       for (let c = 0; c < nShow; c++) {
         analysers[c].getFloatTimeDomainData(buf);
@@ -409,14 +475,14 @@
   async function startRec() {
     if (ctx.state === 'suspended') await ctx.resume();
     fmt = $('fmtSel').value;
-    outCh = ($('chSel').value === '2' && inChannels >= 2) ? 2 : 1;
+    outCh = (meetGraph || ($('chSel').value === '2' && inChannels >= 2)) ? 2 : 1;
     parts = []; pending = []; pendingFrames = 0; totalFrames = 0;
     clipCount = [0, 0]; peakMax = [0, 0]; sameLR = true; diffChecked = 0;
     recording = true; startT = Date.now();
     if (useWorklet) node.port.postMessage('start');
     $('btnRec').textContent = '■ Stop'; $('btnRec').classList.add('rec');
     $('resBox').classList.add('hidden');
-    ['micSel', 'chSel', 'fmtSel', 'optNS', 'optEC', 'optAGC', 'modeVoce', 'modeBand'].forEach(id => $(id).disabled = true);
+    ['micSel', 'chSel', 'fmtSel', 'optNS', 'optEC', 'optAGC', 'modeVoce', 'modeBand', 'modeMeet', 'btnPC'].forEach(id => $(id).disabled = true);
     $('status').textContent = 'Registrazione in corso…';
     timer = setInterval(() => {
       const s = Math.floor((Date.now() - startT) / 1000), h = Math.floor(s / 3600);
@@ -442,7 +508,7 @@
     const url = URL.createObjectURL(blob);
     $('player').src = url; $('dl').href = url;
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    $('dl').download = (mode === 'band' ? 'band_' : 'voce_') + stamp + '.wav';
+    $('dl').download = ({ band: 'band_', meet: 'riunione_', voce: 'voce_' })[mode] + stamp + '.wav';
     $('dl').textContent = '⬇︎ Scarica WAV (' + fmtBytes(blob.size) + ')';
 
     // Rapporto
@@ -451,16 +517,22 @@
     const clips = clipCount[0] + clipCount[1];
     const lines = [];
     lines.push('⏱ ' + (secs >= 60 ? Math.floor(secs / 60) + ' min ' + Math.round(secs % 60) + ' s' : secs.toFixed(1) + ' s') + ' · ' + (outCh === 2 ? 'stereo' : 'mono') + ' · ' + (rate / 1000) + ' kHz · ' + $('fmtSel').selectedOptions[0].text);
-    if (clips) lines.push('🔴 Distorsione: ' + clips + ' campioni al limite. ' + (mode === 'band' ? 'Allontana il telefono dalla batteria e dagli amplificatori.' : 'Allontana un po’ il microfono.'));
+    if (clips) lines.push('🔴 Distorsione: ' + clips + ' campioni al limite. ' + (mode === 'band' ? 'Allontana il telefono dalla batteria e dagli amplificatori.' : mode === 'meet' ? 'Abbassa il volume del PC o allontana il microfono.' : 'Allontana un po\u2019 il microfono.'));
     else if (pmDb > MODES[mode].red) lines.push('🟡 Picco max ' + pmDb.toFixed(1) + ' dB: al limite, ma senza distorsione.');
     else if (pmDb < -24) lines.push('🟡 Picco max ' + pmDb.toFixed(1) + ' dB: livello basso. Avvicina il microfono.');
     else lines.push('🟢 Picco max ' + pmDb.toFixed(1) + ' dB: livello ok.');
-    if (outCh === 2 && sameLR) lines.push('⚠︎ I canali sinistro e destro sono identici: il telefono ha passato un segnale mono "duplicato".');
+    if (meetGraph) {
+      const d = c => peakMax[c] > 0 ? dbOf(peakMax[c]).toFixed(1) + ' dB' : 'silenzio';
+      lines.push('🎙️ Tu (sinistra): picco ' + d(0) + ' · 💻 PC (destra): picco ' + d(1));
+      if (peakMax[0] < 0.003) lines.push('⚠︎ Il canale della tua voce è quasi muto: controlla il microfono scelto.');
+      if (peakMax[1] < 0.003) lines.push('⚠︎ Il canale del PC è quasi muto: l\u2019audio di sistema non è stato catturato.');
+    }
+    if (!meetGraph && outCh === 2 && sameLR) lines.push('⚠︎ I canali sinistro e destro sono identici: il telefono ha passato un segnale mono "duplicato".');
     $('report').innerHTML = lines.join('<br>');
 
     $('resBox').classList.remove('hidden');
     $('btnRec').textContent = '2 · Registra di nuovo'; $('btnRec').classList.remove('rec'); $('btnRec').disabled = false;
-    ['micSel', 'chSel', 'fmtSel', 'optNS', 'optEC', 'optAGC', 'modeVoce', 'modeBand'].forEach(id => $(id).disabled = false);
+    ['micSel', 'chSel', 'fmtSel', 'optNS', 'optEC', 'optAGC', 'modeVoce', 'modeBand', 'modeMeet', 'btnPC'].forEach(id => $(id).disabled = false);
     $('status').textContent = 'Fatto. Riascolta e scarica il file.';
   }
 
@@ -475,6 +547,8 @@
   // ---------- Eventi ----------
   $('modeVoce').onclick = () => setMode('voce');
   $('modeBand').onclick = () => setMode('band');
+  $('modeMeet').onclick = () => setMode('meet');
+  $('btnPC').onclick = () => addPC().catch(e => { $('status').textContent = 'Audio del PC non disponibile: ' + (e.name === 'NotAllowedError' ? 'condivisione annullata.' : e.message); });
   $('btnMic').onclick = async () => {
     try { await openMic(); $('micBox').classList.remove('hidden'); $('btnMic').textContent = '✓ Microfono attivo'; }
     catch (e) { $('status').textContent = 'Microfono non disponibile: ' + e.message; }
